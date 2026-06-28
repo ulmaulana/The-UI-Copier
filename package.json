@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": { "node": ">=22" },
   "scripts": {
     "dev": "pnpm --filter @ui-copier/extension dev",
     "build": "pnpm --filter @ui-copier/extension build",
