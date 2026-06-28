@@ -39,8 +39,8 @@ export function collectKeyframes(root: Element): string {
   return blocks.join("\n");
 }
 
-export function extractElement(el: Element): ExtractResult {
-  const { html, css } = buildSnippet(el);
+export function extractElement(el: Element, baseUrl?: string): ExtractResult {
+  const { html, css } = buildSnippet(el, { baseUrl });
   const keyframes = collectKeyframes(el);
   return { html, css: keyframes ? `${css}\n${keyframes}` : css };
 }

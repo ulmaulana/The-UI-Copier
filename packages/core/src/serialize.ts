@@ -1,5 +1,6 @@
 import type { ExtractResult } from "./types";
 import { curate } from "./props";
+import { toAbsolute, absolutizeSrcset } from "./urls";
 
 const KEEP_ATTRS = ["href", "src", "srcset", "alt", "type", "value", "placeholder", "title", "role"];
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
@@ -19,9 +20,20 @@ function styleBlock(selector: string, styles: Record<string, string>): string {
   return `${selector} {\n${decls}\n}\n`;
 }
 
+// Absolutkan nilai atribut URL (src/href/srcset) jika baseUrl tersedia, supaya
+// snippet tetap menunjuk aset asli saat ditempel ke file di origin berbeda.
+// Tanpa ini, URL relatif seperti "/_next/image?..." pecah saat dibuka lokal.
+function resolveAttr(name: string, value: string, baseUrl: string | undefined): string {
+  if (!baseUrl) return value;
+  if (name === "src" || name === "href") return toAbsolute(value, baseUrl);
+  if (name === "srcset") return absolutizeSrcset(value, baseUrl);
+  return value;
+}
+
 // Bangun snippet HTML + CSS dari subtree. Class asli dibuang, diganti uic-N.
-export function buildSnippet(root: Element, opts: { maxNodes?: number } = {}): ExtractResult {
+export function buildSnippet(root: Element, opts: { maxNodes?: number; baseUrl?: string } = {}): ExtractResult {
   const maxNodes = opts.maxNodes ?? DEFAULT_MAX_NODES;
+  const baseUrl = opts.baseUrl;
   let counter = 0;
   const cssParts: string[] = [];
 
@@ -42,8 +54,8 @@ export function buildSnippet(root: Element, opts: { maxNodes?: number } = {}): E
 
     const attrs = [`class="${cls}"`];
     for (const name of KEEP_ATTRS) {
-      const v = el.getAttribute(name);
-      if (v != null) attrs.push(`${name}="${escapeAttr(v)}"`);
+      const raw = el.getAttribute(name);
+      if (raw != null) attrs.push(`${name}="${escapeAttr(resolveAttr(name, raw, baseUrl))}"`);
     }
 
     let inner = "";

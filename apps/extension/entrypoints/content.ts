@@ -24,7 +24,7 @@ export default defineContentScript({
         startPicker(
           (el) => {
             try {
-              const { html, css } = extractElement(el);
+              const { html, css } = extractElement(el, location.href);
               send({ type: "PICK_RESULT", html, css });
             } catch (err) {
               send({ type: "ERROR", reason: String(err) });

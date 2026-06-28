@@ -39,4 +39,22 @@ describe("serialize.buildSnippet", () => {
     const { html } = buildSnippet(root);
     expect(html).toContain('href="https://example.com"');
   });
+
+  it("absolutizes relative src/srcset/href when baseUrl is given", () => {
+    const img = document.createElement("img");
+    img.setAttribute("src", "/a/b.png");
+    img.setAttribute("srcset", "/a/b.png 1x, /a/c.png 2x");
+    document.body.appendChild(img);
+    const { html } = buildSnippet(img, { baseUrl: "https://example.com/dir/page" });
+    expect(html).toContain('src="https://example.com/a/b.png"');
+    expect(html).toContain("https://example.com/a/c.png 2x");
+  });
+
+  it("leaves attributes relative when no baseUrl is given", () => {
+    const img = document.createElement("img");
+    img.setAttribute("src", "/a/b.png");
+    document.body.appendChild(img);
+    const { html } = buildSnippet(img);
+    expect(html).toContain('src="/a/b.png"');
+  });
 });
