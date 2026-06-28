@@ -127,7 +127,7 @@ Kerjakan berurutan, jangan lompat:
 1. **Fase 1**: setup WXT + struktur dasar. Service worker buka side panel.
 2. **Fase 2**: fitur pick element (picker overlay + ekstraksi computed style + pseudo + keyframes). Ini prioritas utama, hasilnya paling jelas.
 3. **Fase 3**: side panel menampilkan output dengan tombol copy.
-4. **Fase 4**: fitur full page (inline style, tangani URL relatif jadi absolut).
+4. **Fase 4**: fitur full page (embed CSS asli halaman ke dokumen, tangani URL relatif jadi absolut).
 5. **Fase 5 (opsional)**: syntax highlighting, riwayat copy via `chrome.storage`.
 6. **Fase 6 (opsional, butuh backend)**: konversi ke React/Vue/Tailwind atau cleanup via LLM.
 

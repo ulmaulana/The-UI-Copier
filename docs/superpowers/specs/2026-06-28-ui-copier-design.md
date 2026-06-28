@@ -101,7 +101,7 @@ Catatan akurasi: elemen referensi dibuat dengan tag sama dan ditaruh di containe
 
 ### 5.4 `lib/fullpage.ts`
 
-- `extractFullPage(): string`: clone `document.documentElement` secara logis dengan walk DOM. Untuk tiap elemen, inline properti terkurasi ke atribut `style`. Konversi URL relatif (`src`, `srcset`, `href`, dan `url(...)` pada background) jadi absolut via `lib/urls.ts`. Buang `script`. Hasil satu string HTML self-contained dengan `<!doctype html>`.
+- `extractFullPage(doc?, baseUrl?): string`: clone `document.documentElement`, buang `script`, lalu ganti tiap `<style>`/`<link rel=stylesheet>` yang bisa dibaca DI TEMPAT dengan `<style>` berisi aturan CSS aslinya (urutan cascade terjaga, berlaku saat offline). Stylesheet lintas-origin dibiarkan sebagai `<link>` (URL diabsolutkan, berlaku saat online). Class asli dipertahankan. Konversi URL relatif (`src`, `srcset`, `href`, dan `url(...)` di CSS) jadi absolut via `urls.ts`. Hasil satu string HTML self-contained dengan `<!doctype html>`. Catatan: pendekatan ini menggantikan rancangan awal "inline computed style ke tiap elemen" yang membekukan dimensi piksel dan merusak layout (lihat git history full-page).
 - Batasan diterima sesuai PRD: konten lazy/tersembunyi yang belum dirender tidak terambil; keyframes lintas-origin terlewati.
 
 ### 5.5 `lib/urls.ts`

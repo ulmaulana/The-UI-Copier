@@ -54,7 +54,7 @@ Output tampil di side panel, bisa dicopy ke clipboard.
 
 ### F2: Full Page (Prioritas 2)
 
-User klik satu tombol, extension menyalin seluruh halaman menjadi satu HTML dengan style ter-inline ke tiap elemen. Aset dengan URL relatif dikonversi menjadi absolut agar tidak rusak.
+User klik satu tombol, extension menyalin seluruh halaman menjadi satu HTML dengan menyematkan CSS asli halaman (stylesheet di-embed ke dalam dokumen, class asli dipertahankan) agar layout presisi. Aset dengan URL relatif dikonversi menjadi absolut agar tidak rusak.
 
 ### F3: Output Panel (Prioritas 1)
 
