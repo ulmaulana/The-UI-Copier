@@ -1,4 +1,4 @@
-import { extractElement, extractFullPage } from "@ui-copier/core";
+import { extractElement, extractFullPage, wrapDocument } from "@ui-copier/core";
 import { startPicker, stopPicker } from "@/lib/picker";
 import { isPanelToContent, type ContentToPanel } from "@/lib/messages";
 
@@ -25,7 +25,7 @@ export default defineContentScript({
           (el) => {
             try {
               const { html, css } = extractElement(el, location.href);
-              send({ type: "PICK_RESULT", html, css });
+              send({ type: "PICK_RESULT", html: wrapDocument(html), css });
             } catch (err) {
               send({ type: "ERROR", reason: String(err) });
             }

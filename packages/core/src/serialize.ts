@@ -75,3 +75,23 @@ export function buildSnippet(root: Element, opts: { maxNodes?: number; baseUrl?:
   const css = cssParts.filter(Boolean).join("\n");
   return { html, css };
 }
+
+// Bungkus snippet jadi dokumen HTML lengkap yang otomatis menautkan file CSS
+// eksternal (default "styles.css"), supaya pasangan index.html + styles.css
+// langsung terhubung tanpa perlu menambah <link> manual.
+export function wrapDocument(bodyHtml: string, cssHref = "styles.css"): string {
+  return [
+    "<!doctype html>",
+    '<html lang="id">',
+    "<head>",
+    '  <meta charset="utf-8">',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+    `  <link rel="stylesheet" href="${cssHref}">`,
+    "</head>",
+    "<body>",
+    bodyHtml,
+    "</body>",
+    "</html>",
+    "",
+  ].join("\n");
+}

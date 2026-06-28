@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildSnippet } from "../src/serialize";
+import { buildSnippet, wrapDocument } from "../src/serialize";
 
 describe("serialize.buildSnippet", () => {
   it("assigns uic-N classes and strips original class/id", () => {
@@ -56,5 +56,18 @@ describe("serialize.buildSnippet", () => {
     document.body.appendChild(img);
     const { html } = buildSnippet(img);
     expect(html).toContain('src="/a/b.png"');
+  });
+});
+
+describe("serialize.wrapDocument", () => {
+  it("wraps a snippet into a full document linking styles.css", () => {
+    const out = wrapDocument('<button class="uic-0">x</button>');
+    expect(out).toContain("<!doctype html>");
+    expect(out).toContain('<link rel="stylesheet" href="styles.css">');
+    expect(out).toContain('<button class="uic-0">x</button>');
+  });
+
+  it("allows a custom css href", () => {
+    expect(wrapDocument("<div></div>", "main.css")).toContain('href="main.css"');
   });
 });
