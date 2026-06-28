@@ -19,6 +19,17 @@ describe("props.curate", () => {
     expect(out.display).toBeUndefined();
   });
 
+  it("preserves display:none (never strips hidden elements as a default)", () => {
+    // Regresi: deteksi default yang salah pernah menganggap display:none sebagai
+    // default lalu membuangnya, sehingga elemen tersembunyi (mis. varian gambar
+    // dark/light) ikut tampil di hasil copy.
+    const el = document.createElement("div");
+    el.style.display = "none";
+    document.body.appendChild(el);
+    const out = curate(el);
+    expect(out.display).toBe("none");
+  });
+
   it("only emits allowlisted properties", () => {
     const el = document.createElement("div");
     el.style.color = "rgb(1, 2, 3)";

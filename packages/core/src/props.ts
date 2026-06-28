@@ -31,7 +31,11 @@ export const VISUAL_PROPS: readonly string[] = [
 ];
 
 // Nilai yang dianggap "kosong" dan aman dibuang walau tidak persis default.
-const EMPTY_VALUES = new Set(["none", "normal", "auto", "0px", "rgba(0, 0, 0, 0)", "0s"]);
+// CATATAN: "none" sengaja TIDAK di sini. "none" bermakna pada beberapa properti
+// (terutama display:none yang menyembunyikan elemen). Nilai "none" yang memang
+// default (mis. background-image:none, transform:none) tetap terbuang lewat
+// pencocokan default per-tag, bukan lewat daftar buta ini.
+const EMPTY_VALUES = new Set(["normal", "auto", "0px", "rgba(0, 0, 0, 0)", "0s"]);
 
 // Karakter yang dapat memecah blok CSS jika masuk ke nilai deklarasi.
 // Nilai computed style yang sah tidak mengandung karakter ini (kecuali `content`
@@ -61,15 +65,28 @@ function getIframeDoc(): Document | null {
   iframeReady = true;
   try {
     const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
     iframe.style.cssText = "position:absolute;width:0;height:0;border:0;left:-99999px;top:-99999px;";
-    iframe.src = "about:blank";
-    document.documentElement.appendChild(iframe);
+    document.body.appendChild(iframe);
     const cd = iframe.contentDocument;
-    if (!cd) return null;
-    // Uji bahwa contentWindow.getComputedStyle tersedia di lingkungan ini.
-    const testEl = cd.createElement("div");
-    cd.body.appendChild(testEl);
-    iframe.contentWindow!.getComputedStyle(testEl).getPropertyValue("display");
+    const win = iframe.contentWindow;
+    if (!cd || !win) return null;
+    // Dokumen segar dan stabil TANPA menyetel src. `src="about:blank"` memicu
+    // navigasi yang melepaskan referensi contentDocument di Chrome, sehingga
+    // getComputedStyle mengembalikan default yang salah (mis. display jadi
+    // "none") dan curate() malah membuang display:none yang sah.
+    cd.open();
+    cd.write("<!doctype html><html><head></head><body></body></html>");
+    cd.close();
+    // Sanity check: <div> baru WAJIB computed display:block. Jika iframe tidak
+    // me-render dengan benar, nilai default akan salah dan menghapus properti
+    // penting seperti display:none. Pada kasus itu iframe dianggap tidak andal
+    // dan getDefaultStyles memakai fallback in-page yang pasti benar.
+    const probe = cd.createElement("div");
+    cd.body.appendChild(probe);
+    const ok = win.getComputedStyle(probe).getPropertyValue("display") === "block";
+    cd.body.removeChild(probe);
+    if (!ok) return null;
     iframeDoc = cd;
   } catch {
     iframeDoc = null;
