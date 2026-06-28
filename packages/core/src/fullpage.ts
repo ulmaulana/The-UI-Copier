@@ -35,6 +35,13 @@ export function extractFullPage(doc: Document = document, baseUrl: string = loca
   // Baru buang script setelah style ter-inline
   for (const s of Array.from(clone.querySelectorAll("script"))) s.remove();
 
+  // Absolutize url() di dalam teks <style> yang tersisa di clone.
+  for (const styleEl of Array.from(clone.querySelectorAll("style"))) {
+    if (styleEl.textContent) {
+      styleEl.textContent = absolutizeCssUrls(styleEl.textContent, baseUrl);
+    }
+  }
+
   for (const el of Array.from(clone.querySelectorAll("*"))) fixUrls(el, baseUrl);
 
   return `<!doctype html>\n${clone.outerHTML}`;

@@ -11,6 +11,14 @@ describe("fullpage.extractFullPage", () => {
     expect(html).not.toContain("<script");
   });
 
+  it("absolutizes url() inside <style> elements", () => {
+    document.head.innerHTML = `<style>body { background: url('/img/bg.png'); }</style>`;
+    document.body.innerHTML = `<p>test</p>`;
+    const html = extractFullPage(document, "https://example.com/");
+    expect(html).toContain("url('https://example.com/img/bg.png')");
+    expect(html).not.toContain("url('/img/bg.png')");
+  });
+
   it("style inlining stays aligned when a script precedes the target element", () => {
     // Regresi: script di clone dulu dihapus SEBELUM walk indeks, sehingga
     // elemen setelah script mendapat style salah. Sekarang walk terjadi dulu.
