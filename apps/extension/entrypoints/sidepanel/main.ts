@@ -49,7 +49,7 @@ async function sendToContent(msg: PanelToContent): Promise<void> {
 }
 
 document.getElementById("pick")!.addEventListener("click", () => {
-  setStatus("Arahkan ke elemen lalu klik. Esc untuk batal.");
+  setStatus("Arahkan lalu klik untuk menyalin. Alt+klik untuk berinteraksi dulu (mis. buka dropdown). Esc batal.");
   void sendToContent({ type: "START_PICKER" });
 });
 

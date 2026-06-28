@@ -35,6 +35,10 @@ function onMouseMove(e: MouseEvent): void {
 }
 
 function onClick(e: MouseEvent): void {
+  // Alt+klik: teruskan klik ke halaman supaya user bisa berinteraksi dulu
+  // (mis. membuka dropdown/menu) sebelum menyalin. Picker tetap aktif;
+  // klik biasa berikutnya yang akan menyalin elemen yang sedang di-hover.
+  if (e.altKey) return;
   e.preventDefault();
   e.stopPropagation();
   const target = current ?? (e.target as Element);
