@@ -4,3 +4,4 @@ export { buildSnippet } from "./serialize";
 export { extractElement, collectKeyframes } from "./extract";
 export { toAbsolute, absolutizeSrcset, absolutizeCssUrls } from "./urls";
 export { extractFullPage } from "./fullpage";
+export { escapeHtml, highlightHtml, highlightCss } from "./highlight";
