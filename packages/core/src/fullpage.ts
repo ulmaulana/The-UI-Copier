@@ -1,4 +1,3 @@
-import { curate } from "./props";
 import { toAbsolute, absolutizeSrcset, absolutizeCssUrls } from "./urls";
 
 function fixUrls(el: Element, base: string): void {
@@ -12,34 +11,49 @@ function fixUrls(el: Element, base: string): void {
   if (style) el.setAttribute("style", absolutizeCssUrls(style, base));
 }
 
-// Salin seluruh halaman jadi satu HTML self-contained. Style ter-inline
-// (computed dari elemen live), URL relatif jadi absolut, script dibuang.
+// Baca seluruh aturan dari sebuah stylesheet menjadi teks CSS. Mengembalikan ""
+// jika lintas-origin (akses cssRules melempar SecurityError) atau tak terbaca.
+function readSheet(sheet: CSSStyleSheet | null): string {
+  if (!sheet) return "";
+  try {
+    let css = "";
+    for (const rule of Array.from(sheet.cssRules)) css += rule.cssText + "\n";
+    return css;
+  } catch {
+    return ""; // stylesheet lintas-origin, lewati
+  }
+}
+
+// Salin seluruh halaman jadi satu HTML self-contained dengan MEMPERTAHANKAN CSS
+// asli halaman (jauh lebih presisi daripada inline computed style). Tiap
+// <style>/<link rel=stylesheet> yang bisa dibaca diganti DI TEMPAT dengan
+// <style> berisi aturan aslinya, sehingga urutan cascade terjaga dan halaman
+// tetap bergaya saat offline. Stylesheet lintas-origin dibiarkan sebagai <link>
+// yang URL-nya diabsolutkan (tetap dimuat browser saat online). Class asli
+// dipertahankan; URL aset relatif jadi absolut; script dibuang.
 export function extractFullPage(doc: Document = document, baseUrl: string = location.href): string {
   const clone = doc.documentElement.cloneNode(true) as HTMLElement;
-
-  // Inline computed styles SEBELUM script dibuang dari clone agar indeks
-  // liveEls dan cloneEls tetap selaras 1:1. Loop sudah skip SCRIPT/STYLE/NOSCRIPT
-  // untuk styling, jadi script hanya perlu ada agar panjang array sama.
-  const liveEls = [doc.documentElement, ...Array.from(doc.documentElement.querySelectorAll("*"))];
-  const cloneEls = [clone, ...Array.from(clone.querySelectorAll("*"))];
-  for (let i = 0; i < liveEls.length && i < cloneEls.length; i++) {
-    const live = liveEls[i];
-    const c = cloneEls[i];
-    if (!live || !c) continue;
-    if (["SCRIPT", "STYLE", "NOSCRIPT"].includes(live.tagName)) continue;
-    const styles = curate(live);
-    const decl = Object.entries(styles).map(([k, v]) => `${k}:${v}`).join(";");
-    if (decl) c.setAttribute("style", decl);
-  }
-
-  // Baru buang script setelah style ter-inline
   for (const s of Array.from(clone.querySelectorAll("script"))) s.remove();
 
-  // Absolutize url() di dalam teks <style> yang tersisa di clone.
-  for (const styleEl of Array.from(clone.querySelectorAll("style"))) {
-    if (styleEl.textContent) {
-      styleEl.textContent = absolutizeCssUrls(styleEl.textContent, baseUrl);
+  // Nodes stylesheet di live document dan clone berurutan sama (cloneNode
+  // mempertahankan urutan; menghapus <script> tidak menggeser urutan style/link).
+  const liveNodes = Array.from(doc.querySelectorAll('style, link[rel~="stylesheet"]'));
+  const cloneNodes = Array.from(clone.querySelectorAll('style, link[rel~="stylesheet"]'));
+
+  for (let i = 0; i < liveNodes.length && i < cloneNodes.length; i++) {
+    const live = liveNodes[i] as HTMLStyleElement | HTMLLinkElement;
+    const cloneNode = cloneNodes[i]!;
+    const css = readSheet(live.sheet);
+    if (css) {
+      const styleTag = doc.createElement("style");
+      styleTag.textContent = absolutizeCssUrls(css, baseUrl);
+      cloneNode.replaceWith(styleTag);
+    } else if (cloneNode.tagName === "STYLE" && cloneNode.textContent) {
+      // Tidak terbaca lewat .sheet (mis. lingkungan tanpa CSSOM penuh):
+      // setidaknya absolutkan url() pada teks <style> aslinya.
+      cloneNode.textContent = absolutizeCssUrls(cloneNode.textContent, baseUrl);
     }
+    // <link> lintas-origin dibiarkan; href-nya diabsolutkan di bawah.
   }
 
   for (const el of Array.from(clone.querySelectorAll("*"))) fixUrls(el, baseUrl);

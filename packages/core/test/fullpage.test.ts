@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest";
 import { extractFullPage } from "../src/fullpage";
 
 describe("fullpage.extractFullPage", () => {
-  it("produces a self-contained document string", () => {
-    document.body.innerHTML = `<a href="/x">link</a><img src="y.png">`;
+  it("produces a self-contained document, absolutizes asset URLs, drops scripts", () => {
+    document.head.innerHTML = "";
+    document.body.innerHTML = `<a href="/x">link</a><img src="y.png"><script>var a=1</script>`;
     const html = extractFullPage(document, "https://example.com/dir/");
     expect(html).toContain("<!doctype html>");
     expect(html).toContain("https://example.com/x");
@@ -11,33 +12,21 @@ describe("fullpage.extractFullPage", () => {
     expect(html).not.toContain("<script");
   });
 
-  it("absolutizes url() inside <style> elements", () => {
-    document.head.innerHTML = `<style>body { background: url('/img/bg.png'); }</style>`;
-    document.body.innerHTML = `<p>test</p>`;
+  it("keeps original class names (full page is a faithful snapshot, not clean components)", () => {
+    document.head.innerHTML = "";
+    document.body.innerHTML = `<div class="card hero">x</div>`;
     const html = extractFullPage(document, "https://example.com/");
-    expect(html).toContain("url('https://example.com/img/bg.png')");
-    expect(html).not.toContain("url('/img/bg.png')");
+    expect(html).toContain('class="card hero"');
   });
 
-  it("style inlining stays aligned when a script precedes the target element", () => {
-    // Regresi: script di clone dulu dihapus SEBELUM walk indeks, sehingga
-    // elemen setelah script mendapat style salah. Sekarang walk terjadi dulu.
-    document.body.innerHTML = `<script>var a=1</script><div id="t" style="color: rgb(1, 2, 3)">x</div>`;
+  it("preserves the page CSS and absolutizes url() inside it", () => {
+    document.head.innerHTML = `<style>.bg { background: url('/img/bg.png'); }</style>`;
+    document.body.innerHTML = `<div class="bg">x</div>`;
     const html = extractFullPage(document, "https://example.com/");
-
-    // Script harus sudah dibuang dari output
-    expect(html).not.toContain("<script");
-
-    // Catatan happy-dom: getComputedStyle di happy-dom mengembalikan nilai
-    // minimal dan tidak merefleksikan inline style melalui curate (karena
-    // curate membaca computed style, bukan atribut style langsung).
-    // Kita uji alignment dengan cara deterministik: jumlah elemen di output
-    // harus sama dengan jumlah elemen non-script yang diharapkan. Elemen
-    // target (#t) harus ada dengan konten teksnya.
-    expect(html).toContain("x</div>");
-
-    // Pastikan elemen target ada di output (tidak terlewat atau tergantikan)
-    const divCount = (html.match(/<div/g) || []).length;
-    expect(divCount).toBeGreaterThanOrEqual(1);
+    // Aturan CSS asli dipertahankan (selektor masih ada).
+    expect(html).toContain(".bg");
+    // url() relatif di CSS sudah jadi absolut.
+    expect(html).toContain("https://example.com/img/bg.png");
+    expect(html).not.toMatch(/url\((['"]?)\/img\/bg\.png\1\)/);
   });
 });
