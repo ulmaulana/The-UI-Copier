@@ -16,8 +16,10 @@ function fixUrls(el: Element, base: string): void {
 // (computed dari elemen live), URL relatif jadi absolut, script dibuang.
 export function extractFullPage(doc: Document = document, baseUrl: string = location.href): string {
   const clone = doc.documentElement.cloneNode(true) as HTMLElement;
-  for (const s of Array.from(clone.querySelectorAll("script"))) s.remove();
 
+  // Inline computed styles SEBELUM script dibuang dari clone agar indeks
+  // liveEls dan cloneEls tetap selaras 1:1. Loop sudah skip SCRIPT/STYLE/NOSCRIPT
+  // untuk styling, jadi script hanya perlu ada agar panjang array sama.
   const liveEls = [doc.documentElement, ...Array.from(doc.documentElement.querySelectorAll("*"))];
   const cloneEls = [clone, ...Array.from(clone.querySelectorAll("*"))];
   for (let i = 0; i < liveEls.length && i < cloneEls.length; i++) {
@@ -29,6 +31,9 @@ export function extractFullPage(doc: Document = document, baseUrl: string = loca
     const decl = Object.entries(styles).map(([k, v]) => `${k}:${v}`).join(";");
     if (decl) c.setAttribute("style", decl);
   }
+
+  // Baru buang script setelah style ter-inline
+  for (const s of Array.from(clone.querySelectorAll("script"))) s.remove();
 
   for (const el of Array.from(clone.querySelectorAll("*"))) fixUrls(el, baseUrl);
 
