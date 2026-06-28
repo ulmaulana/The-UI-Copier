@@ -18,6 +18,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
+      '@types/chrome':
+        specifier: ^0.0.280
+        version: 0.0.280
       typescript:
         specifier: ^5.6.0
         version: 5.9.3
