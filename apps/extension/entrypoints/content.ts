@@ -14,6 +14,10 @@ export default defineContentScript({
       chrome.runtime.sendMessage(msg).catch(() => { /* panel mungkin tertutup */ });
     }
 
+    // Keamanan pesan: ekstensi ini tidak mendaftarkan `externally_connectable`
+    // di manifest, sehingga hanya content script / background milik ekstensi
+    // sendiri yang dapat menjangkau listener ini. Script halaman tidak dapat
+    // memanggil chrome.runtime.onMessage ke sini.
     chrome.runtime.onMessage.addListener((message: unknown) => {
       if (!isPanelToContent(message)) return;
       if (message.type === "START_PICKER") {

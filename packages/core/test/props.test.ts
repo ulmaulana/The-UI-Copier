@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { curate, VISUAL_PROPS } from "../src/props";
 
 describe("props.curate", () => {
@@ -27,5 +27,40 @@ describe("props.curate", () => {
     for (const key of Object.keys(out)) {
       expect(VISUAL_PROPS).toContain(key);
     }
+  });
+
+  it("drops declarations whose computed value contains CSS injection characters", () => {
+    // Simulasi nilai berbahaya: halaman jahat menyetel computed value yang
+    // mengandung `}` sehingga bisa memecah blok CSS pada output snippet.
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+
+    // Ganti getComputedStyle agar mengembalikan nilai berbahaya untuk satu prop.
+    const original = window.getComputedStyle;
+    const stub = (target: Element, pseudo?: string | null) => {
+      const real = original.call(window, target, pseudo ?? null);
+      // Bungkus CSSStyleDeclaration dengan Proxy untuk mengembalikan nilai palsu.
+      return new Proxy(real, {
+        get(obj, key) {
+          if (key === "getPropertyValue") {
+            return (prop: string) => {
+              if (prop === "color") return "red}body{background:evil";
+              return obj.getPropertyValue(prop);
+            };
+          }
+          return typeof (obj as unknown as Record<string | symbol, unknown>)[key] === "function"
+            ? (obj as unknown as Record<string | symbol, unknown>)[key]
+            : (obj as unknown as Record<string | symbol, unknown>)[key];
+        },
+      });
+    };
+    vi.stubGlobal("getComputedStyle", stub);
+
+    const out = curate(el);
+
+    vi.unstubAllGlobals();
+
+    // Nilai "color" mengandung `}` sehingga harus dibuang.
+    expect(out["color"]).toBeUndefined();
   });
 });

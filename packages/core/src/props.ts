@@ -33,31 +33,98 @@ export const VISUAL_PROPS: readonly string[] = [
 // Nilai yang dianggap "kosong" dan aman dibuang walau tidak persis default.
 const EMPTY_VALUES = new Set(["none", "normal", "auto", "0px", "rgba(0, 0, 0, 0)", "0s"]);
 
-// Cache default per tag. Elemen referensi dibuat off-screen agar mendekati
-// nilai user-agent tanpa terlalu terpengaruh CSS halaman.
+// Karakter yang dapat memecah blok CSS jika masuk ke nilai deklarasi.
+// Nilai computed style yang sah tidak mengandung karakter ini (kecuali `content`
+// yang memang dikuotasi, namun kita tetap buang demi keamanan).
+const UNSAFE_VALUE_RE = /[{}<>]/;
+
+// --- Isolasi default style ---
+//
+// Masalah: jika elemen referensi dimasukkan ke document.body, aturan global
+// halaman (misalnya `* { box-sizing: border-box }`) mencemari nilai "default"
+// yang kita tangkap sehingga curate() membuang/menyimpan properti yang salah.
+//
+// Solusi: baca default dari elemen di dalam iframe about:blank (dokumen segar
+// tanpa stylesheet halaman) sehingga nilai mendekati default user-agent.
+// Iframe dibuat sekali dan digunakan ulang (lazy cache).
+//
+// Fallback: happy-dom (lingkungan unit test) tidak mendukung iframe
+// contentDocument/contentWindow. Jika iframe tidak tersedia atau
+// contentWindow.getComputedStyle melempar error, kita jatuh kembali ke
+// pendekatan lama (elemen off-screen di body halaman).
+
+let iframeDoc: Document | null = null;
+let iframeReady = false;
+
+function getIframeDoc(): Document | null {
+  if (iframeReady) return iframeDoc;
+  iframeReady = true;
+  try {
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "position:absolute;width:0;height:0;border:0;left:-99999px;top:-99999px;";
+    iframe.src = "about:blank";
+    document.documentElement.appendChild(iframe);
+    const cd = iframe.contentDocument;
+    if (!cd) return null;
+    // Uji bahwa contentWindow.getComputedStyle tersedia di lingkungan ini.
+    const testEl = cd.createElement("div");
+    cd.body.appendChild(testEl);
+    iframe.contentWindow!.getComputedStyle(testEl).getPropertyValue("display");
+    iframeDoc = cd;
+  } catch {
+    iframeDoc = null;
+  }
+  return iframeDoc;
+}
+
+// Cache default per tag per dokumen sumber (iframe vs in-page).
 const defaultCache = new Map<string, Map<string, string>>();
 
 export function getDefaultStyles(tag: string): Map<string, string> {
   const cached = defaultCache.get(tag);
   if (cached) return cached;
 
-  const ref = document.createElement(tag);
+  const cd = getIframeDoc();
+
+  let ref: Element;
+  let cleanup: (() => void) | null = null;
+
+  if (cd) {
+    // Jalur utama: gunakan iframe about:blank (terisolasi dari CSS halaman).
+    ref = cd.createElement(tag);
+    cd.body.appendChild(ref);
+    const cs = cd.defaultView?.getComputedStyle(ref);
+    const map = new Map<string, string>();
+    if (cs) {
+      for (const prop of VISUAL_PROPS) map.set(prop, cs.getPropertyValue(prop));
+    }
+    cd.body.removeChild(ref);
+    defaultCache.set(tag, map);
+    return map;
+  }
+
+  // Fallback: iframe tidak tersedia (happy-dom / lingkungan tanpa iframe).
+  // Gunakan elemen off-screen di body halaman seperti implementasi sebelumnya.
+  ref = document.createElement(tag);
   const sandbox = document.createElement("div");
   sandbox.style.cssText = "position:absolute;left:-99999px;top:-99999px;width:auto;height:auto;";
   sandbox.appendChild(ref);
   document.body.appendChild(sandbox);
+  cleanup = () => sandbox.remove();
 
   const cs = getComputedStyle(ref);
   const map = new Map<string, string>();
   for (const prop of VISUAL_PROPS) map.set(prop, cs.getPropertyValue(prop));
 
-  sandbox.remove();
+  cleanup();
   defaultCache.set(tag, map);
   return map;
 }
 
 // Ambil computed style elemen (atau pseudo), saring ke allowlist, buang
 // nilai yang sama dengan default tag dan nilai kosong yang tidak bermakna.
+// Nilai yang mengandung karakter tidak aman ({, }, <, >) dibuang untuk
+// mencegah CSS injection pada output yang dihasilkan.
 export function curate(el: Element, pseudo: string | null = null): Record<string, string> {
   const cs = getComputedStyle(el, pseudo ?? undefined);
   const tag = el.tagName.toLowerCase();
@@ -69,6 +136,8 @@ export function curate(el: Element, pseudo: string | null = null): Record<string
     if (!value) continue;
     if (value === defaults.get(prop)) continue;
     if (EMPTY_VALUES.has(value)) continue;
+    // Buang nilai yang dapat memecah blok CSS (CSS injection guard).
+    if (UNSAFE_VALUE_RE.test(value)) continue;
     out[prop] = value;
   }
   return out;

@@ -96,3 +96,79 @@ Finished in 989 ms
 - `c49d166` - feat(ext): picker overlay with hover highlight, click select, Esc cancel
 - `85044d4` - feat(ext): content script picker orchestration + re-injection guard
 - `96cc256` - fix(ext): add @types/chrome dep, strict err type, rename status var to avoid Window.status clash
+
+---
+
+## Fix Wave 1 (Review Fixes - M2)
+
+Date: 2026-06-28
+
+### Fix 1 (Critical) - Isolate default-styles reference from page CSS
+
+**File:** `packages/core/src/props.ts`
+
+**Problem:** `getDefaultStyles(tag)` inserted the reference element into `document.body`, so page-global rules (e.g. `* { box-sizing: border-box }`) polluted the "default" values, causing `curate()` to drop or keep the wrong properties.
+
+**Fix:** Added a lazy-initialized `about:blank` iframe (`getIframeDoc()`). Default styles are now read from an element appended to the iframe's isolated document, which has no page stylesheets, so values closely approximate true user-agent defaults. The iframe is created once and reused for all tags (cache per tag unchanged).
+
+**happy-dom fallback:** `happy-dom` does not support iframe `contentDocument`/`contentWindow`. The `getIframeDoc()` function wraps the iframe creation in `try/catch`. If `contentWindow.getComputedStyle` throws or returns nothing, `iframeDoc` is set to `null` and `getDefaultStyles` falls back to the original in-page off-screen sandbox approach. All existing tests remain green under happy-dom.
+
+### Fix 2 (Critical) - Sanitize computed values before they enter the CSS string
+
+**File:** `packages/core/src/props.ts`
+
+**Problem:** A malicious page could set a computed value containing `}` (or `{`, `<`, `>`) that breaks out of the generated CSS rule block and injects arbitrary CSS into the copied output.
+
+**Fix:** Added `UNSAFE_VALUE_RE = /[{}<>]/` constant and a guard in `curate()` that skips any declaration whose value matches the pattern. This is applied in the single `curate()` code path, protecting both `buildSnippet` and any future full-page inliner.
+
+**Test added:** `packages/core/test/props.test.ts` - "drops declarations whose computed value contains CSS injection characters". Uses `vi.stubGlobal` to make `getComputedStyle` return a value of `"red}body{background:evil"` for the `color` property, then asserts that `curate()` excludes `color` from the output.
+
+### Fix 3 (Minor) - Complete void-element list
+
+**File:** `packages/core/src/serialize.ts`
+
+**Problem:** `VOID_TAGS` only contained `["img", "input", "br", "hr"]`, missing 9 standard HTML void elements. Those tags would incorrectly receive a closing `</tag>` in the generated HTML snippet.
+
+**Fix:** Expanded `VOID_TAGS` to the full HTML5 void set: `area, base, br, col, embed, hr, img, input, link, meta, param, source, track, wbr`.
+
+### Additional (non-logic) - message-sender comment in content.ts
+
+**File:** `apps/extension/entrypoints/content.ts`
+
+**Change:** Added a one-line code comment above `chrome.runtime.onMessage.addListener` explaining that, because the extension does not declare `externally_connectable` in the manifest, page scripts cannot reach this listener. No logic change.
+
+### Verification Results - Fix Wave 1
+
+#### pnpm --filter @ui-copier/core test
+```
+RUN v2.1.9
+
+ - test/smoke.test.ts (2 tests) 3ms
+ - test/props.test.ts (4 tests) 20ms
+ - test/serialize.test.ts (3 tests) 22ms
+ - test/extract.test.ts (2 tests) 20ms
+
+ Test Files  4 passed (4)
+       Tests  11 passed (11)
+    Duration  1.19s
+```
+
+#### pnpm --filter @ui-copier/extension typecheck
+```
+(no output - success, exit 0)
+```
+
+#### pnpm build
+```
+WXT 0.19.29
+Building chrome-mv3 for production with Vite 5.4.21
+Built extension in 864 ms
+  .output/chrome-mv3/manifest.json                  402 B
+  .output/chrome-mv3/sidepanel.html                 458 B
+  .output/chrome-mv3/background.js                  10.37 kB
+  .output/chrome-mv3/chunks/sidepanel-B8vlKC9y.js   859 B
+  .output/chrome-mv3/content-scripts/content.js     21.22 kB
+  .output/chrome-mv3/assets/sidepanel-D4x1Eq8h.css  158 B
+Sigma Total size: 33.47 kB
+Finished in 937 ms
+```

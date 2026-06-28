@@ -3,7 +3,7 @@ import { curate } from "./props";
 
 const KEEP_ATTRS = ["href", "src", "srcset", "alt", "type", "value", "placeholder", "title", "role"];
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
-const VOID_TAGS = new Set(["img", "input", "br", "hr"]);
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
 const DEFAULT_MAX_NODES = 400;
 
 function escapeAttr(v: string): string {
