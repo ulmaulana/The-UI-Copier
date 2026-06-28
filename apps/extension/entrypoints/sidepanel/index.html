@@ -9,7 +9,19 @@
   <body>
     <main id="app">
       <h1>UI Copier</h1>
+      <div class="actions">
+        <button id="pick">Pilih elemen</button>
+        <button id="fullpage">Copy seluruh halaman</button>
+      </div>
       <p id="status">Siap.</p>
+      <section class="output">
+        <header><span>HTML</span><button class="copy" data-target="html-out">Copy</button></header>
+        <pre id="html-out"><code></code></pre>
+      </section>
+      <section class="output">
+        <header><span>CSS</span><button class="copy" data-target="css-out">Copy</button></header>
+        <pre id="css-out"><code></code></pre>
+      </section>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

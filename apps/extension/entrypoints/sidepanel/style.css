@@ -2,3 +2,9 @@
 body { margin: 0; padding: 12px; }
 h1 { font-size: 16px; margin: 0 0 8px; }
 #status { font-size: 12px; opacity: 0.7; }
+.actions { display: flex; gap: 8px; margin-bottom: 8px; }
+button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid #8884; cursor: pointer; }
+.output { margin-top: 12px; border: 1px solid #8884; border-radius: 8px; overflow: hidden; }
+.output header { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #8881; font-size: 12px; }
+.output pre { margin: 0; padding: 8px; overflow: auto; max-height: 220px; font-size: 12px; }
+.copy { padding: 2px 8px; font-size: 11px; }
