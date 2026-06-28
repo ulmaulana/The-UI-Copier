@@ -17,6 +17,7 @@ Browser extension (Chrome, Manifest V3) yang menyalin UI website mana pun menjad
 - **Syntax highlighting: custom tanpa dependency.** Highlighter regex ringan untuk HTML dan CSS. Alasan: aturan "hindari dependency berat" di CLAUDE.md.
 - **Package manager: pnpm.** Sesuai perintah di CLAUDE.md (`pnpm dev/build/zip`).
 - **Side panel: vanilla TS + HTML + CSS.** Naik ke React hanya jika benar-benar perlu (tidak untuk fase ini).
+- **Struktur: monorepo pnpm workspaces (WAJIB).** Extension di `apps/extension`, jantung ekstraksi di `packages/core`. Sesuai CLAUDE.md.
 
 ## 3. Arsitektur
 
@@ -31,32 +32,53 @@ Side panel (UI)  <--->  Content script (di halaman)  --->  Service worker (backg
 - **Side panel**: tampilkan output HTML/CSS terpisah, tombol copy, riwayat. Perintah ke content via `chrome.tabs.sendMessage`, terima hasil via `chrome.runtime.onMessage`.
 - **Service worker**: minimal. Set `openPanelOnActionClick` agar side panel terbuka saat ikon diklik.
 
-## 4. Struktur direktori
+## 4. Struktur direktori (monorepo pnpm workspaces)
+
+WAJIB monorepo (sesuai CLAUDE.md). Aplikasi extension di `apps/extension`, jantung ekstraksi (pure, teruji, reusable) di `packages/core`.
 
 ```
-entrypoints/
-  background.ts          # service worker: buka side panel
-  content.ts             # guard re-injeksi, router pesan, orkestrasi picker + ekstraksi
-  sidepanel/
-    index.html
-    main.ts
-    style.css
-lib/
-  messages.ts            # tipe pesan (discriminated union) + type guard
-  props.ts               # VISUAL_PROPS allowlist + deteksi nilai default per tag
-  extract.ts             # ekstraksi 1 elemen + subtree -> ExtractResult {html, css}
-  fullpage.ts            # ekstraksi seluruh halaman -> HTML self-contained
-  picker.ts              # overlay highlight + event hover/click/Esc
-  serialize.ts           # bangun string HTML & CSS dari node + peta class
-  urls.ts                # konversi URL relatif -> absolut
-  highlight.ts           # syntax highlighter HTML/CSS (Fase 5)
-  history.ts             # simpan/baca riwayat via chrome.storage (Fase 5)
-wxt.config.ts            # manifest: sidePanel, scripting, host <all_urls>
+ui-copier/                       # root monorepo
+  pnpm-workspace.yaml            # workspace: apps/*, packages/*
+  package.json                   # script root (dev/build/zip/test) delegasi ke workspace
+  tsconfig.base.json             # config TS dasar, di-extend tiap package
+  apps/
+    extension/                   # @ui-copier/extension (WXT)
+      wxt.config.ts              # manifest: sidePanel, scripting, host <all_urls>
+      package.json
+      tsconfig.json
+      entrypoints/
+        background.ts            # service worker: buka side panel
+        content.ts               # guard re-injeksi, router pesan, orkestrasi picker + ekstraksi
+        sidepanel/
+          index.html
+          main.ts
+          style.css
+      lib/                       # glue khusus extension (coupling chrome.* / event DOM)
+        picker.ts                # overlay highlight + event hover/click/Esc
+        messages.ts              # tipe pesan (discriminated union) + type guard
+        history.ts               # simpan/baca riwayat via chrome.storage (Fase 5)
+  packages/
+    core/                        # @ui-copier/core (pure, teruji)
+      package.json
+      tsconfig.json
+      src/
+        index.ts                 # barrel export
+        types.ts                 # ExtractResult, tipe bersama
+        props.ts                 # VISUAL_PROPS allowlist + deteksi nilai default per tag
+        serialize.ts             # bangun string HTML & CSS dari node + peta class uic-N
+        extract.ts               # ekstraksi 1 elemen + subtree -> ExtractResult {html, css}
+        fullpage.ts              # ekstraksi seluruh halaman -> HTML self-contained
+        urls.ts                  # konversi URL relatif -> absolut
+        highlight.ts             # syntax highlighter HTML/CSS (Fase 5)
+      test/                      # unit test fungsi pure (vitest + happy-dom)
+    config/                      # @ui-copier/config (tsconfig bersama)
 ```
 
-Fungsi ekstraksi (`extract.ts`, `serialize.ts`, `props.ts`, `urls.ts`) harus **pure**: input elemen/string, output string. Dipisah dari logika DOM event (`picker.ts`, `content.ts`) agar bisa diuji.
+Pembagian: fungsi **pure dan reusable** (`extract`, `serialize`, `props`, `urls`, `highlight`, `fullpage`) di `packages/core`, tanpa chrome.\*. Logika **event DOM dan coupling chrome** (`picker`, `history`, `content`, entrypoints) di `apps/extension`. Extension mengimpor core lewat `@ui-copier/core`.
 
 ## 5. Modul inti dan kontrak
+
+Catatan path: subbagian di bawah memakai nama lama `lib/*.ts`. Lokasi sebenarnya (bagian 4): fungsi pure di `packages/core/src/` (`props`, `serialize`, `extract`, `fullpage`, `urls`, `highlight`, `types`); glue di `apps/extension/lib/` (`picker`, `messages`, `history`).
 
 ### 5.1 `lib/props.ts`
 
@@ -158,7 +180,7 @@ Keyframes lintas-origin terblokir CORS; konten lazy/tersembunyi tak terambil; ca
 
 Sesuai fase CLAUDE.md, dikerjakan berurutan:
 
-1. **M1 (Fase 1)**: scaffold WXT, `wxt.config.ts`, `background.ts` buka side panel, side panel kosong tampil. Verifikasi `pnpm dev` jalan.
+1. **M1 (Fase 1)**: scaffold monorepo (`pnpm-workspace.yaml`, `package.json` root, `tsconfig.base.json`, `packages/core` + `apps/extension`), `wxt.config.ts`, `background.ts` buka side panel, side panel kosong tampil. Verifikasi `pnpm dev` jalan.
 2. **M2 (Fase 2)**: `messages.ts`, `props.ts`, `serialize.ts`, `extract.ts`, `picker.ts`, `content.ts`. Pick element menghasilkan `{html, css}` (sementara log ke console / kirim ke panel mentah).
 3. **M3 (Fase 3)**: side panel tampilkan HTML & CSS terpisah + tombol copy + status + penanganan halaman terlarang.
 4. **M4 (Fase 4)**: `urls.ts`, `fullpage.ts`, aksi "Copy seluruh halaman".

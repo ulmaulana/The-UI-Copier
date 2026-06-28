@@ -18,6 +18,7 @@ Prinsip inti: extension membaca **DOM yang sudah dirender** lewat `getComputedSt
 - **Vanilla TS + DOM API** untuk logika ekstraksi (jantung project). Tidak perlu framework untuk ini.
 - **Side panel UI**: mulai dengan vanilla/HTML. Boleh naik ke React hanya jika UI panel jadi kompleks (tab, riwayat, settings).
 - **Tidak ada backend** di fase awal. `chrome.storage` untuk penyimpanan lokal jika dibutuhkan.
+- **Struktur monorepo (pnpm workspaces): WAJIB.** Semua kode ditata sebagai monorepo agar rapih. Aplikasi extension ada di `apps/extension`, logika ekstraksi inti (pure dan teruji) jadi package terpisah `packages/core`. Detail di bagian Struktur Direktori.
 
 ## Arsitektur
 
@@ -32,23 +33,49 @@ Side panel (UI)  <--->  Content script (di halaman)  --->  Service worker (backg
 - **Side panel**: menampilkan output HTML/CSS, tombol copy. Memerintah content script lewat `chrome.tabs.sendMessage`, menerima hasil lewat `chrome.runtime.onMessage`.
 - **Service worker**: minimal. Tugas utamanya membuka side panel saat ikon diklik.
 
-## Struktur Direktori (Konvensi WXT)
+## Struktur Direktori (Monorepo pnpm workspaces)
+
+WAJIB: semua kode mengikuti struktur monorepo ini. Jangan menaruh kode aplikasi di root.
 
 ```
-entrypoints/
-  background.ts        # service worker
-  content.ts           # content script (picker + ekstraksi)
-  sidepanel/
-    index.html
-    main.ts
-    style.css
-lib/
-  extract.ts           # fungsi ekstraksi computed style, pseudo, keyframes
-  picker.ts            # overlay highlight + event handling
-  messages.ts          # tipe pesan antar-script (TypeScript)
-  props.ts             # daftar VISUAL_PROPS dan nilai NOISE
-wxt.config.ts
+ui-copier/                       # root monorepo
+  pnpm-workspace.yaml            # daftar workspace: apps/*, packages/*
+  package.json                   # script root (dev/build/zip/test) delegasi ke workspace
+  tsconfig.base.json             # config TypeScript dasar, di-extend tiap package
+  apps/
+    extension/                   # @ui-copier/extension (aplikasi WXT)
+      wxt.config.ts
+      package.json
+      tsconfig.json
+      entrypoints/
+        background.ts            # service worker: buka side panel
+        content.ts               # content script: guard re-injeksi + router pesan
+        sidepanel/
+          index.html
+          main.ts
+          style.css
+      lib/                       # glue khusus extension (coupling chrome.* / event DOM)
+        picker.ts                # overlay highlight + event hover/click/Esc
+        messages.ts              # tipe pesan antar-script (discriminated union)
+        history.ts               # riwayat copy via chrome.storage
+  packages/
+    core/                        # @ui-copier/core (jantung: pure, teruji, reusable)
+      package.json
+      tsconfig.json
+      src/
+        index.ts                 # barrel export
+        types.ts                 # ExtractResult, tipe bersama
+        props.ts                 # VISUAL_PROPS + deteksi nilai default per tag
+        serialize.ts             # subtree -> {html, css} + peta class uic-N
+        extract.ts               # orkestrasi ekstraksi 1 elemen + pseudo + keyframes
+        fullpage.ts              # ekstraksi seluruh halaman -> HTML self-contained
+        urls.ts                  # konversi URL relatif -> absolut
+        highlight.ts             # syntax highlighter HTML/CSS (pure)
+      test/                      # unit test fungsi pure (vitest + happy-dom)
+    config/                      # @ui-copier/config (tsconfig bersama)
 ```
+
+Aturan pembagian: fungsi **pure dan reusable** (ekstraksi, serialisasi, kurasi, URL, highlight) wajib di `packages/core`. Kode yang **coupling ke chrome.\* atau event DOM langsung** (picker, history, entrypoints) di `apps/extension`. Extension mengimpor core lewat `@ui-copier/core`.
 
 ## Konsep Teknis Penting
 
@@ -69,13 +96,17 @@ wxt.config.ts
 - Komentar dan teks UI boleh Bahasa Indonesia. Nama variabel/fungsi tetap Bahasa Inggris.
 - Hindari dependency berat. Logika inti cukup pakai DOM API bawaan.
 - JANGAN gunakan karakter em dash ("—") di output teks mana pun, termasuk komentar dan teks UI.
+- WAJIB ikuti struktur folder monorepo (pnpm workspaces). Fungsi ekstraksi pure di `packages/core`, glue chrome/DOM di `apps/extension`. Jangan campur keduanya dalam satu file.
 
 ## Perintah
+
+Jalankan dari root monorepo. Script root delegasi ke `apps/extension` lewat pnpm filter.
 
 ```bash
 pnpm dev          # jalankan dengan hot reload (auto-load ke browser)
 pnpm build        # build produksi
 pnpm zip          # paket untuk upload ke Web Store
+pnpm test         # unit test fungsi pure di packages/core
 ```
 
 ## Batasan yang Diketahui (Bukan Bug)
