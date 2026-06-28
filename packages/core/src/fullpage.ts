@@ -1,0 +1,36 @@
+import { curate } from "./props";
+import { toAbsolute, absolutizeSrcset, absolutizeCssUrls } from "./urls";
+
+function fixUrls(el: Element, base: string): void {
+  const src = el.getAttribute("src");
+  if (src) el.setAttribute("src", toAbsolute(src, base));
+  const href = el.getAttribute("href");
+  if (href) el.setAttribute("href", toAbsolute(href, base));
+  const srcset = el.getAttribute("srcset");
+  if (srcset) el.setAttribute("srcset", absolutizeSrcset(srcset, base));
+  const style = el.getAttribute("style");
+  if (style) el.setAttribute("style", absolutizeCssUrls(style, base));
+}
+
+// Salin seluruh halaman jadi satu HTML self-contained. Style ter-inline
+// (computed dari elemen live), URL relatif jadi absolut, script dibuang.
+export function extractFullPage(doc: Document = document, baseUrl: string = location.href): string {
+  const clone = doc.documentElement.cloneNode(true) as HTMLElement;
+  for (const s of Array.from(clone.querySelectorAll("script"))) s.remove();
+
+  const liveEls = [doc.documentElement, ...Array.from(doc.documentElement.querySelectorAll("*"))];
+  const cloneEls = [clone, ...Array.from(clone.querySelectorAll("*"))];
+  for (let i = 0; i < liveEls.length && i < cloneEls.length; i++) {
+    const live = liveEls[i];
+    const c = cloneEls[i];
+    if (!live || !c) continue;
+    if (["SCRIPT", "STYLE", "NOSCRIPT"].includes(live.tagName)) continue;
+    const styles = curate(live);
+    const decl = Object.entries(styles).map(([k, v]) => `${k}:${v}`).join(";");
+    if (decl) c.setAttribute("style", decl);
+  }
+
+  for (const el of Array.from(clone.querySelectorAll("*"))) fixUrls(el, baseUrl);
+
+  return `<!doctype html>\n${clone.outerHTML}`;
+}
