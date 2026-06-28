@@ -8,3 +8,12 @@ button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid
 .output header { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #8881; font-size: 12px; }
 .output pre { margin: 0; padding: 8px; overflow: auto; max-height: 220px; font-size: 12px; }
 .copy { padding: 2px 8px; font-size: 11px; }
+.tok-tag { color: #2d78dc; }
+.tok-attr { color: #b5651d; }
+.tok-string { color: #1a7f37; }
+.tok-comment { color: #6a737d; font-style: italic; }
+.tok-prop { color: #8250df; }
+.tok-num { color: #cf222e; }
+#history { list-style: none; margin: 0; padding: 4px; max-height: 140px; overflow: auto; }
+#history li { padding: 4px 6px; font-size: 12px; border-radius: 4px; cursor: pointer; }
+#history li:hover { background: #8882; }
