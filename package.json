@@ -1,0 +1,16 @@
+{
+  "name": "ui-copier",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @ui-copier/extension dev",
+    "build": "pnpm --filter @ui-copier/extension build",
+    "zip": "pnpm --filter @ui-copier/extension zip",
+    "test": "pnpm --filter @ui-copier/core test",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
