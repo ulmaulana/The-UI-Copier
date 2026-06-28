@@ -32,12 +32,20 @@ document.getElementById("pick")!.addEventListener("click", () => {
   void sendToContent({ type: "START_PICKER" });
 });
 
+document.getElementById("fullpage")!.addEventListener("click", () => {
+  setStatus("Menyalin seluruh halaman...");
+  void sendToContent({ type: "COPY_FULLPAGE" });
+});
+
 chrome.runtime.onMessage.addListener((message: ContentToPanel) => {
   if (message.type === "PICK_RESULT") {
     renderOutput(message.html, message.css);
     setStatus("Elemen tersalin. Klik Copy untuk menyalin.");
   } else if (message.type === "PICKER_CANCELLED") {
     setStatus("Dibatalkan.");
+  } else if (message.type === "FULLPAGE_RESULT") {
+    renderOutput(message.html, "");
+    setStatus("Halaman tersalin. Klik Copy pada HTML.");
   } else if (message.type === "ERROR") {
     setStatus(`Gagal: ${message.reason}`);
   }

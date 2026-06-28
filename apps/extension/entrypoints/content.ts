@@ -1,4 +1,4 @@
-import { extractElement } from "@ui-copier/core";
+import { extractElement, extractFullPage } from "@ui-copier/core";
 import { startPicker, stopPicker } from "@/lib/picker";
 import { isPanelToContent, type ContentToPanel } from "@/lib/messages";
 
@@ -34,8 +34,14 @@ export default defineContentScript({
         );
       } else if (message.type === "CANCEL_PICKER") {
         stopPicker();
+      } else if (message.type === "COPY_FULLPAGE") {
+        try {
+          const html = extractFullPage();
+          send({ type: "FULLPAGE_RESULT", html });
+        } catch (err) {
+          send({ type: "ERROR", reason: String(err) });
+        }
       }
-      // COPY_FULLPAGE ditangani di M4.
     });
   },
 });
