@@ -1,4 +1,4 @@
-import { extractElement, extractFullPage, wrapDocument } from "@ui-copier/core";
+import { extractElement, extractFullPage, settlePage, wrapDocument } from "@ui-copier/core";
 import { startPicker, stopPicker } from "@/lib/picker";
 import { isPanelToContent, type ContentToPanel } from "@/lib/messages";
 
@@ -35,12 +35,17 @@ export default defineContentScript({
       } else if (message.type === "CANCEL_PICKER") {
         stopPicker();
       } else if (message.type === "COPY_FULLPAGE") {
-        try {
-          const html = extractFullPage();
-          send({ type: "FULLPAGE_RESULT", html });
-        } catch (err) {
-          send({ type: "ERROR", reason: String(err) });
-        }
+        // Gulir dulu seluruh halaman supaya carousel/lazy-load/reveal animation
+        // terinisialisasi, baru ambil snapshot. Async, jadi jangan blokir listener.
+        void (async () => {
+          try {
+            await settlePage();
+            const html = extractFullPage();
+            send({ type: "FULLPAGE_RESULT", html });
+          } catch (err) {
+            send({ type: "ERROR", reason: String(err) });
+          }
+        })();
       }
     });
   },

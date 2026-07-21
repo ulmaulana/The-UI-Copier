@@ -7,7 +7,7 @@ Browser extension (Chrome, Manifest V3) yang menyalin UI dari website mana pun m
 ## Fitur
 
 - **Pilih elemen.** Aktifkan picker, arahkan kursor (muncul highlight), klik untuk menyalin satu elemen beserta isinya. Output berupa dokumen HTML lengkap yang sudah menautkan `styles.css`, plus CSS terkurasi terpisah. Pseudo-element (`::before`/`::after`) dan `@keyframes` ikut tersalin bila ada.
-- **Copy seluruh halaman.** Salin seluruh halaman menjadi satu file HTML self-contained. CSS asli halaman disematkan ke dokumen (class asli dipertahankan) sehingga layout presisi, dan URL aset relatif dikonversi jadi absolut.
+- **Copy seluruh halaman.** Salin seluruh halaman menjadi satu file HTML self-contained. CSS asli halaman disematkan ke dokumen (class asli dipertahankan) sehingga layout presisi, dan URL aset relatif dikonversi jadi absolut. Bagian halaman yang tersembunyi menunggu reveal animation JS (owl-carousel, AOS, WOW, dsb) dipaksa tampil agar hasil copy tidak berlubang.
 - **Panel output.** Hasil HTML dan CSS tampil terpisah dengan tombol copy masing-masing dan syntax highlighting ringan (tanpa dependency).
 - **Riwayat copy.** Hasil copy terakhir disimpan via `chrome.storage`, bisa dibuka lagi tanpa mengulang.
 - **Aman dan privat.** Tidak ada backend dan tidak ada LLM untuk proses copy. Semua diproses di dalam browser, data tidak keluar.
@@ -84,11 +84,11 @@ Memuat manual di Chrome: buka `chrome://extensions`, aktifkan Developer mode, kl
 Hal-hal berikut adalah batasan browser, bukan bug:
 
 - `@keyframes` dan CSS dari stylesheet lintas-origin (CDN domain lain) terblokir CORS, tidak bisa di-embed. Untuk full page, stylesheet semacam itu tetap dirujuk lewat `<link>` (berlaku saat online).
-- Konten lazy-load atau tersembunyi (modal/dropdown yang belum terbuka) tidak terambil bila belum dirender saat copy.
+- Konten lazy-load atau tersembunyi (modal/dropdown yang belum terbuka) tidak terambil bila belum dirender saat copy. Pengecualian: elemen in-flow yang sudah menempati ruang layout tapi masih menunggu reveal animation ikut dipaksa tampil pada mode full page.
 - UI berbasis `<canvas>`/WebGL tidak punya struktur HTML/CSS untuk disalin.
 - Shadow DOM (terutama mode closed) butuh penanganan khusus dan di luar cakupan saat ini.
 - Style state (hover/focus/active) hanya tertangkap pada kondisi saat copy.
-- Output adalah snapshot statis: logika dan layout yang digerakkan JavaScript tidak ikut.
+- Output adalah snapshot statis: logika yang digerakkan JavaScript situs tidak ikut karena seluruh script halaman dibuang. Pengecualian: output full page menyematkan satu runtime kecil (uic-dotnav-runtime) yang membuat dot navigation carousel tetap bisa diklik untuk dua pola umum, yaitu item ber-translate seragam (mis. galeri apple.com) dan tukar class aktif. Di luar dua pola itu (panah, autoplay, drag, tab kompleks) kontrol tampil tapi tidak berfungsi; aktifkan dulu state yang diinginkan di halaman asli sebelum copy.
 
 ## Status
 

@@ -11,3 +11,7 @@ stats.html
 stats-*.json
 web-ext.config.ts
 .superpowers/
+
+# Materi uji lokal (halaman contoh untuk mencoba fitur copy), jangan di-commit
+ztest/
+docs/PT SIG Web/

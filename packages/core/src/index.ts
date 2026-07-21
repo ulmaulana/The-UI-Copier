@@ -3,5 +3,5 @@ export { VISUAL_PROPS, getDefaultStyles, curate } from "./props";
 export { buildSnippet, wrapDocument } from "./serialize";
 export { extractElement, collectKeyframes } from "./extract";
 export { toAbsolute, absolutizeSrcset, absolutizeCssUrls } from "./urls";
-export { extractFullPage } from "./fullpage";
+export { extractFullPage, settlePage, shouldForceReveal } from "./fullpage";
 export { escapeHtml, highlightHtml, highlightCss } from "./highlight";
